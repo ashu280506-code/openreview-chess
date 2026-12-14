@@ -1,0 +1,5 @@
+sounds/mine/*.wav
+sounds/custom/*.mp3
+sounds/custom/*.wav
+*.zip
+.DS_Store

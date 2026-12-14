@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OpenReview Chess — Game Review</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="review.css">
+</head>
+<body class="theme-green">
+  <div id="app">
+    <section class="left">
+      <div class="player" id="pTop"></div>
+      <div class="board-wrap">
+        <div class="evalbar" id="evalbar"><div class="fill"></div><span class="num"></span></div>
+        <div id="board"></div>
+      </div>
+      <div class="player" id="pBot"></div>
+    </section>
+    <aside class="panel">
+      <header>
+        <button class="icon-btn hidden" id="backBtn" title="Back to summary"></button>
+        <div class="title"><img class="logo" src="../icons/icon48.png" alt=""> Game Review</div>
+        <button class="icon-btn" id="flipBtn" title="Flip board (F)"></button>
+        <button class="icon-btn" id="settingsBtn" title="Settings"></button>
+      </header>
+      <div id="view"></div>
+    </aside>
+  </div>
+  <div id="modal"></div>
+  <script type="module" src="review.js"></script>
+</body>
+</html>

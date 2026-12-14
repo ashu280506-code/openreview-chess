@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "OpenReview Chess",
+  "short_name": "OpenReview",
+  "version": "1.6.0",
+  "description": "Free, unlimited chess game reviews: accuracy, move labels, best moves, eval bar and graph. Runs Stockfish on your own computer.",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_popup": "popup/popup.html", "default_title": "OpenReview Chess", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage", "unlimitedStorage", "activeTab"],
+  "host_permissions": ["https://www.chess.com/*", "https://api.chess.com/*"],
+  "content_scripts": [{
+    "matches": ["https://www.chess.com/*"],
+    "js": ["content/content.js"],
+    "css": ["content/content.css"],
+    "run_at": "document_idle"
+  }],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

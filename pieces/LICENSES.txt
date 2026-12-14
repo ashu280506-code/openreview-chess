@@ -1,0 +1,20 @@
+Piece sets — all from the Lichess project (https://github.com/lichess-org/lila, see its COPYING.md).
+
+CC BY-NC-SA 4.0 (free to share/change, non-commercial, credit, share alike):
+  maestro, cardinal, fresca, tatiana, staunty, gioco, icpieces, dubrovny — sadsnake1
+  california — Jerry S.         caliente — avi             cooke — fejfar
+  minimal-warmth — blunder_reign   chessboart — Michał Fudalej / ChessboArt
+  anarcandy — caderek           horsey — cham, michael1241
+MIT: fantasy, spatial, celtic — Maurizio Monge
+Apache 2.0: chessnut — Alexis Luengas
+AGPLv3+: pirouetti — pirouetti; pixel — therealqtpi; letter — usolando
+GPLv2+: merida — Armando Hernandez Marroquin; cburnett — Colin M.L. Burnett
+GPLv3+: mpchess — Maxime Chupin
+CC BY 4.0: kiwen-suwi — neverRare; firi — James Faure
+CC BY-SA 4.0: shapes — flugsio
+CC0: rhosgfx — RhosGFX
+
+Sounds:
+  sounds/recorded — move/capture/castle recordings from PyChess (GPLv3), mixed with our own chimes
+  sounds/synth — made for OpenReview Chess (GPLv3)
+  sounds/mine — cut from a sound file supplied by the user; not covered by these licences
