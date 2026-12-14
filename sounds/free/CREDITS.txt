@@ -1,0 +1,5 @@
+Free sound set, picked to sound as close as possible to the default chess.com-style sounds.
+
+move, moveOpp, castle, check  - recordings from PyChess (https://github.com/pychess/pychess) - GPLv3
+capture, promote               - "sfx" set by Enigmahack, from Lichess (https://github.com/lichess-org/lila) - AGPLv3+
+start, checkmate, draw, end    - made for OpenReview Chess - GPLv3

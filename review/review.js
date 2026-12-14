@@ -690,7 +690,7 @@ function openSettings() {
     <div class="piecegrid">${PIECE_SETS.map(([k, name]) => `<button data-p="${k}" class="${s.pieces === k ? 'on' : ''}" title="${name}">
       <span class="pv"><img src="../pieces/${k}/wK.svg"><img src="../pieces/${k}/wN.svg"><img src="../pieces/${k}/bQ.svg"><img src="../pieces/${k}/bP.svg"></span><span class="nm">${name}</span></button>`).join('')}</div>
     <label>Show coordinates <input type="checkbox" id="sCoords" ${s.coords ? 'checked' : ''}></label>
-    <label>Move sounds <span class="soundrow"><select id="sSet"><option value="mine">My sound file</option><option value="recorded">Wooden (recorded)</option><option value="synth">Wooden (soft)</option><option value="custom">sounds/custom folder</option></select>
+    <label>Move sounds <span class="soundrow"><select id="sSet"><option value="mine">My sound file</option><option value="free">Free (closest match)</option><option value="recorded">Wooden (recorded)</option><option value="synth">Wooden (soft)</option><option value="custom">sounds/custom folder</option></select>
       <button class="mini" id="sTest" title="Play a test sound">▶</button><input type="checkbox" id="sSound" ${s.sound ? 'checked' : ''}></span></label>
     <div id="sMapWrap" class="soundmap"><button class="linkbtn" id="sMapToggle">Choose which clip plays for each event ▾</button>
       <div id="sMap" hidden>${SOUND_EVENTS.map(([k, name]) => `<div class="smrow"><span>${name}</span>

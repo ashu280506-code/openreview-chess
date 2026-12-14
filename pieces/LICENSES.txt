@@ -15,6 +15,7 @@ CC BY-SA 4.0: shapes — flugsio
 CC0: rhosgfx — RhosGFX
 
 Sounds:
+  sounds/free — PyChess recordings (GPLv3), Lichess 'sfx' set by Enigmahack (AGPLv3+), and our own; see sounds/free/CREDITS.txt
   sounds/recorded — move/capture/castle recordings from PyChess (GPLv3), mixed with our own chimes
   sounds/synth — made for OpenReview Chess (GPLv3)
   sounds/mine — cut from a sound file supplied by the user; not covered by these licences

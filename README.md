@@ -40,7 +40,8 @@ the extension's card in `chrome://extensions`.
   shows the top 3 lines live. Click **Resume** to go back to the game.
 - **Settings (⚙):** board colours, piece style (29 sets, with previews), sounds (recorded wood, soft wood,
   or your own files), coordinates, arrows, Quick/Deep default, username.
-- **Sounds:** wooden piece sounds by default. To use your own clips, put `clip01.wav` … `clip13.wav`
+- **Sounds:** a free sound set picked to match chess.com-style sounds as closely as possible (see
+  `sounds/free/CREDITS.txt`). Other free sets are in Settings. To use your own clips, put `clip01.wav` … `clip13.wav`
   in `sounds/mine/`, pick "My sound file" in Settings → Move sounds, and choose which clip plays for
   each event (game start, your move, opponent's move, capture, castling, check, promotion, checkmate, stalemate).
 - **Your own sounds (folder):** put `move.mp3`, `capture.mp3`, `castle.mp3`, `check.mp3`, `promote.mp3`,

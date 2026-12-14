@@ -2,7 +2,7 @@
 
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 
-export const DEFAULTS = { theme: 'green', coords: true, sound: true, soundSet: 'recorded', soundMap: null, pieces: 'maestro', depthMode: 'quick', username: '', arrows: true, ratingStyle: 'realistic' };
+export const DEFAULTS = { theme: 'green', coords: true, sound: true, soundSet: 'free', soundMap: null, pieces: 'maestro', depthMode: 'quick', username: '', arrows: true, ratingStyle: 'realistic' };
 export const DEPTH = { quick: 16, deep: 18 };
 
 export async function loadSettings() {
@@ -79,9 +79,10 @@ export const clipUrl = (n) => `../sounds/mine/clip${String(n).padStart(2, '0')}.
 function urlsFor(kind, set, map) {
   if (set === 'mine') {
     const n = (map || DEFAULT_SOUND_MAP)[kind];
-    if (n) return [clipUrl(n), ...(BUILTIN[kind] ? [`../sounds/recorded/${BUILTIN[kind]}.wav`] : [])];
+    if (n) return [clipUrl(n), `../sounds/free/${kind}.wav`];
     if (n === 0) return [];                       // "no sound" chosen for this event
   }
+  if (set === 'free') return [`../sounds/free/${kind}.wav`];
   const b = BUILTIN[kind];
   if (!b) return [];
   if (set === 'custom') return [`../sounds/custom/${b}.mp3`, `../sounds/custom/${b}.wav`, `../sounds/recorded/${b}.wav`];
