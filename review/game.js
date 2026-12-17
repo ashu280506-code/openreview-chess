@@ -10,6 +10,8 @@ export async function fetchChessComGame(id, type = 'live') {
     if (!r.ok) throw new Error('Could not find this game on chess.com (' + r.status + ')');
     return r.json();
   });
+  // Never analyse a game that is still being played (that would break chess.com's fair-play rules).
+  if (cb.game && cb.game.isFinished === false) throw new Error('This game is still being played. The review opens once the game has finished.');
   const h = cb.game?.pgnHeaders || {};
   const players = [h.White, h.Black].filter(Boolean);
   const date = (h.Date || '').replace(/\./g, '-');

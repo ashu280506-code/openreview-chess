@@ -380,7 +380,11 @@ export function gameAccuracies(moves) {
 
 // ---------- everything at once ----------
 export function buildReview(positions, book, info = {}) {
-  const r = classify(positions, book);
+  return finishReview(classify(positions, book), info);
+}
+
+// Accuracy, counts, Game Rating, phases and coach line from already-labelled moves.
+export function finishReview(r, info = {}) {
   const players = {};
   const acc = gameAccuracies(r.moves);
   for (const c of ['w', 'b']) {
@@ -393,4 +397,15 @@ export function buildReview(positions, book, info = {}) {
   }
   const you = info.you || 'w';
   return { ...r, players, coach: coachLine(info.result, r.moves, you, info.termination) };
+}
+
+// Merge a deeper second look at some positions into a finished review. Only the moves whose
+// position before AND after were re-checked change, so nearby moves are not disturbed.
+export function mergeDeep(review, positions, book, deep, info = {}) {
+  const idx = new Set(deep.idx);
+  const deepPos = positions.map((p, i) => (idx.has(i) ? { ...p, lines: deep.lines[deep.idx.indexOf(i)] } : p));
+  const r2 = classify(deepPos, book);
+  const moves = review.moves.map((m) => (idx.has(m.ply) && idx.has(m.ply + 1) ? r2.moves[m.ply] : m));
+  const evals = review.evals.map((e, i) => (idx.has(i) ? r2.evals[i] : e));
+  return finishReview({ moves, evals, opening: review.opening, lastBook: review.lastBook }, info);
 }

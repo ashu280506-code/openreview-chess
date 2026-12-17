@@ -7,6 +7,7 @@ import { Engine } from './engine.js';
 import * as A from './analysis.js';
 import { labelIcon, UI, COACH, COLORS } from './icons.js';
 import { fetchChessComGame, fetchRecentGames, parsePgn } from './game.js';
+import { analysePositions, workerCount, keyPositions } from './runner.js';
 import { loadSettings, saveSettings, loadCached, saveCached, getStored, playSound, playClip, soundFor, preloadSounds, fmtClock, esc, DEPTH, SOUND_EVENTS, CLIP_COUNT, DEFAULT_SOUND_MAP } from './util.js';
 
 const $ = (s) => document.querySelector(s);
@@ -54,7 +55,7 @@ async function init() {
   decideYou();
   loadAvatars();
   document.title = `${S.meta.w.name} vs ${S.meta.b.name} — OpenReview Chess`;
-  S.key = gameKey(pgn, h);
+  S.key = params.get('id') || gameKey(pgn, h);
   await analyse(S.settings.depthMode);
 }
 
@@ -122,57 +123,119 @@ function sizeBoard() {
 const pieceUrl = (code) => `../pieces/${S.settings.pieces}/${code}.svg`;
 
 // ---------- running the engine over the whole game ----------
+const DEEP_CHECK_DEPTH = 24;
+
 async function analyse(mode) {
   const runId = ++S.runId;
   const depth = DEPTH[mode] || DEPTH.quick;
   const cacheKey = `rev:${S.key}:${depth}`;
   const positions = S.game.positions;
-  const cached = await loadCached(cacheKey);
+  let cached = await loadCached(cacheKey);
+  if (!(cached && cached.length === positions.length)) {
+    S.view = 'loading';
+    renderAnalysing(mode, 0);
+    // Maybe the extension is already analysing this game in the background (it starts as soon
+    // as a chess.com game ends). If so, wait for that instead of starting again.
+    cached = await waitForBackgroundJob(cacheKey, depth, positions.length, mode, runId);
+  }
+  if (runId !== S.runId) return;
   if (cached && cached.length === positions.length) {
     cached.forEach((lines, i) => (positions[i].lines = lines));
   } else {
-    S.view = 'loading';
-    renderAnalysing(mode, 0);
-    // Several engines work at the same time, one per CPU core, each taking the next position.
-    const cores = navigator.hardwareConcurrency || 4;
-    const nWorkers = Math.max(2, Math.min(8, cores - 1));
-    const engines = Array.from({ length: nWorkers }, () => new Engine());
-    // Each engine gets its own fixed, continuous stretch of the game. That way the same game
-    // always gives the same result on your computer (and nearby positions help each other).
-    const L = positions.length;
-    const chunks = engines.map((_, k) => { const a = Math.floor((k * L) / nWorkers), b = Math.floor(((k + 1) * L) / nWorkers); return Array.from({ length: b - a }, (_, j) => a + j); });
-    let done = 0;
     const started = performance.now();
-    try {
-      await Promise.all(engines.map(async (engine, k) => {
-        for (const i of chunks[k]) {
-          if (runId !== S.runId) return;           // user switched Quick/Deep: stop this run
-          const g = new Chess(positions[i].fen);
-          positions[i].lines = g.isGameOver() ? [] : (await engine.analyse(positions[i].fen, { depth, multipv: 2, maxtime: mode === 'deep' ? 6000 : 4000 }))
-            .map((l) => ({ type: l.type, value: l.value, pv: l.pv.slice(0, 10) }));
-          if (runId !== S.runId) return;
-          done++;
-          S.cur = Math.max(0, Math.min(positions.length - 1, done - 1)); showPosition({ quiet: true });
-          const secs = (performance.now() - started) / 1000;
-          renderAnalysing(mode, done / positions.length, done > 3 ? (secs / done) * (positions.length - done) : null);
-        }
-      }));
-    } finally { engines.forEach((e) => e.terminate()); }
-    if (runId !== S.runId) return;
+    const ok = await analysePositions(positions, {
+      depth, workers: workerCount(S.settings.cpu), book: S.book, maxtime: mode === 'deep' ? 6000 : 4000,
+      shouldStop: () => runId !== S.runId,
+      onProgress: (done, total, i) => {
+        S.cur = i; showPosition({ quiet: true });
+        const secs = (performance.now() - started) / 1000;
+        renderAnalysing(mode, done / total, done > 3 ? (secs / done) * (total - done) : null);
+      },
+    });
+    if (!ok || runId !== S.runId) return;
     saveCached(cacheKey, positions.map((p) => p.lines));
   }
   S.depth = depth; S.mode = mode;
   const elo = { w: parseInt(S.game.headers.WhiteElo) || null, b: parseInt(S.game.headers.BlackElo) || null };
   S.elo = elo;
-  S.review = A.buildReview(positions, S.book, { you: S.you, result: S.game.headers.Result, termination: S.game.headers.Termination, elo, ratingStyle: S.settings.ratingStyle });
-  // If chess.com already has accuracy numbers for this game (public data), show those exact numbers.
+  S.review = A.buildReview(positions, S.book, reviewInfo());
+  const deep = await loadCached(`deep:${S.key}:${depth}`);
+  if (deep) applyDeep(deep);
+  applyChessComAccuracy();
+  S.cur = 0;
+  showSummary();
+  if (!deep) deepCheck(runId, depth);
+}
+
+function reviewInfo() {
+  return { you: S.you, result: S.game.headers.Result, termination: S.game.headers.Termination, elo: S.elo, ratingStyle: S.settings.ratingStyle };
+}
+
+// If chess.com already has accuracy numbers for this game (public data), show those exact numbers.
+function applyChessComAccuracy() {
   if (S.ccAcc && typeof S.ccAcc.white === 'number' && typeof S.ccAcc.black === 'number') {
     S.review.players.w.accuracy = S.ccAcc.white; S.review.players.b.accuracy = S.ccAcc.black;
     S.review.accFromChessCom = true;
     recomputeRatings();
   }
-  S.cur = 0;
-  showSummary();
+}
+
+function applyDeep(deep) {
+  S.review = A.mergeDeep(S.review, S.game.positions, S.book, deep, reviewInfo());
+  deep.idx.forEach((i, k) => (S.game.positions[i].lines = deep.lines[k]));
+}
+
+// Wait for the background analysis (if one is running for this game) and return its result.
+async function waitForBackgroundJob(cacheKey, depth, total, mode, runId) {
+  if (typeof chrome === 'undefined' || !chrome.storage?.local) return null;
+  const jobKey = `job:${S.key}:${depth}`;
+  const fresh = (j) => j && Date.now() - j.ts < 15000;
+  let job = (await chrome.storage.local.get(jobKey))[jobKey];
+  if (!fresh(job)) return null;
+  return new Promise((resolve) => {
+    let timer;
+    const check = async () => {
+      if (runId !== S.runId) return finish(null);
+      const r = await chrome.storage.local.get([jobKey, cacheKey]);
+      if (r[cacheKey]) return finish(r[cacheKey]);
+      job = r[jobKey];
+      if (!fresh(job)) return finish(null);          // background job stopped: do it ourselves
+      renderAnalysing(mode, job.done / Math.max(1, job.total), null);
+      timer = setTimeout(check, 400);
+    };
+    const finish = (v) => { clearTimeout(timer); resolve(v); };
+    check();
+  });
+}
+
+// After the review is shown: take a much deeper look at the key moments in the background.
+async function deepCheck(runId, depth) {
+  const idx = keyPositions(S.review);
+  if (!idx.length) return;
+  const copy = S.game.positions.map((p) => ({ fen: p.fen, move: p.move, lines: p.lines }));
+  setDeepStatus(0, idx.length);
+  const ok = await analysePositions(copy, {
+    depth: DEEP_CHECK_DEPTH, workers: 2, maxtime: 8000, indices: idx, light: false,
+    shouldStop: () => runId !== S.runId,
+    onProgress: (done, total) => setDeepStatus(done, total),
+  });
+  if (!ok || runId !== S.runId) { setDeepStatus(null); return; }
+  const deep = { idx, lines: idx.map((i) => copy[i].lines) };
+  saveCached(`deep:${S.key}:${depth}`, deep);
+  applyDeep(deep);
+  applyChessComAccuracy();
+  setDeepStatus('done');
+  if (S.view === 'summary') showSummary();
+  else if (S.view === 'review') { renderMoveList(); showPosition({ quiet: true }); }
+}
+
+function setDeepStatus(done, total) {
+  const el = $('#deepStatus');
+  if (!el) return;
+  if (done === null) { el.textContent = ''; return; }
+  if (done === 'done') { el.textContent = `✓ Key moves double-checked at depth ${DEEP_CHECK_DEPTH}`; el.className = 'deep done'; setTimeout(() => { el.textContent = ''; }, 6000); return; }
+  el.textContent = `Deep check of key moves: ${done}/${total}`;
+  el.className = 'deep';
 }
 
 function recomputeRatings() {
@@ -393,7 +456,8 @@ function renderBubble() {
       const cp = A.toWhite(l, currentFen());
       return `<div><b>${A.evalText(cp)}</b> ${esc(pvToSan(currentFen(), l.pv, 6))}</div>`;
     }).join('');
-    el.innerHTML = `<div class="head">${head}</div><div class="lines">${lines || '<div>Thinking…</div>'}</div>`;
+    const dep = v.lines?.[0]?.depth ? `<div style="font-size:11px;color:#8b8987;margin-top:2px">Engine depth ${v.lines[0].depth} · keeps thinking while you stay here</div>` : '';
+    el.innerHTML = `<div class="head">${head}</div><div class="lines">${lines || '<div>Thinking…</div>'}</div>${dep}`;
     return;
   }
   if (S.cur === 0) {
@@ -652,7 +716,7 @@ function analyseVariation() {
   clearTimeout(liveTimer);
   liveTimer = setTimeout(() => {
     liveEngine.analyse(fen, {
-      movetime: 2500, multipv: 3,
+      depth: 40, multipv: 3,
       onInfo: (lines) => {
         if (!S.variation || currentFen() !== fen) return;
         S.variation.lines = lines;
@@ -701,12 +765,15 @@ function openSettings() {
       </div></div>
     <label>Show best-move arrows <input type="checkbox" id="sArrows" ${s.arrows ? 'checked' : ''}></label>
     <label>Game Rating style <select id="sRating"><option value="realistic">Realistic (vs. your rating)</option><option value="chesscom">Like chess.com (generous)</option></select></label>
+    <label>CPU usage <select id="sCpu"><option value="light">Light (2 cores)</option><option value="balanced">Balanced (half)</option><option value="max">Max (fastest)</option></select></label>
+    <label>Analyse automatically when a chess.com game ends <input type="checkbox" id="sAuto" ${s.autoAnalyse ? 'checked' : ''}></label>
     <label>Default analysis <select id="sDepth"><option value="quick">Quick (depth ${DEPTH.quick})</option><option value="deep">Deep (depth ${DEPTH.deep})</option></select></label>
     <label>Your chess.com username <input type="text" id="sUser" value="${esc(s.username)}" placeholder="e.g. ashu2856"></label>
     <div class="btnrow"><button class="btn" id="sCancel">Cancel</button><button class="btn green" id="sSave">Save</button></div>
   </div>`;
   $('#sDepth').value = s.depthMode;
   $('#sRating').value = s.ratingStyle || 'realistic';
+  $('#sCpu').value = s.cpu || 'balanced';
   $('#sSet').value = s.soundSet;
   let soundMap = { ...DEFAULT_SOUND_MAP, ...(s.soundMap || {}) };
   const syncMap = () => $('#modal').querySelectorAll('#sMap select').forEach((sel) => (sel.value = String(soundMap[sel.dataset.ev] ?? 0)));
@@ -739,7 +806,7 @@ function openSettings() {
   $('#modal').onclick = (e) => { if (e.target.id === 'modal') close(); };
   $('#sSave').onclick = async () => {
     const userChanged = $('#sUser').value.trim() !== s.username;
-    Object.assign(s, { theme, pieces, soundSet: $('#sSet').value, soundMap, ratingStyle: $('#sRating').value, coords: $('#sCoords').checked, sound: $('#sSound').checked, arrows: $('#sArrows').checked, depthMode: $('#sDepth').value, username: $('#sUser').value.trim() });
+    Object.assign(s, { theme, pieces, soundSet: $('#sSet').value, soundMap, ratingStyle: $('#sRating').value, cpu: $('#sCpu').value, autoAnalyse: $('#sAuto').checked, coords: $('#sCoords').checked, sound: $('#sSound').checked, arrows: $('#sArrows').checked, depthMode: $('#sDepth').value, username: $('#sUser').value.trim() });
     await saveSettings(s);
     preloadSounds(s.soundSet, s.soundMap);
     recomputeRatings();

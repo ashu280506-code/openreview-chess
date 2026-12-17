@@ -41,14 +41,23 @@ the extension's card in `chrome://extensions`.
 - **Settings (⚙):** board colours, piece style (29 sets, with previews), sounds (recorded wood, soft wood,
   or your own files), coordinates, arrows, Quick/Deep default, username.
 - **Sounds:** a free sound set picked to match chess.com-style sounds as closely as possible (see
-  `sounds/free/CREDITS.txt`). Other free sets are in Settings. To use your own clips, put `clip01.wav` … `clip13.wav`
-  in `sounds/mine/`, pick "My sound file" in Settings → Move sounds, and choose which clip plays for
-  each event (game start, your move, opponent's move, capture, castling, check, promotion, checkmate, stalemate).
+  `sounds/free/CREDITS.txt`). Other free sets are in Settings. To use your own clips, put
+  `clip01.wav` … `clip13.wav` in `sounds/mine/` and pick "My sound file".
 - **Your own sounds (folder):** put `move.mp3`, `capture.mp3`, `castle.mp3`, `check.mp3`, `promote.mp3`,
   `end.mp3` (or .wav) in `sounds/custom/`, reload the extension, and pick "My own sounds".
 
 Quick analysis = depth 16 (tuned to match chess.com's numbers). Deep = depth 18.
-The engine runs on several CPU cores at once, so reviews are a lot faster on most computers.
+After the review opens, the key moves (mistakes, blunders, misses, great/brilliant candidates) are
+double-checked at depth 24 in the background, and the labels update when that finishes.
+The analysis board keeps thinking (up to depth 40) while you stay on a position.
+
+**Speed and CPU:** the engine runs on several CPU cores at once. Settings → CPU usage:
+Light (2 cores), Balanced (half your cores, default) or Max (fastest).
+
+**Auto-analysis:** when a chess.com game ends (chess.com's "Game Review" button appears), the
+extension starts analysing in the background, so the review is ready or nearly ready when you
+click Free Review. Nothing runs while a game is still being played, and games that are still in
+progress are refused. Turn it off in Settings if you prefer. (Chrome/Edge only.)
 Finished reviews are saved, so reopening a game is instant.
 If someone already reviewed a game on chess.com, its public accuracy numbers are shown instead
 (marked "from chess.com").

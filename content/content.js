@@ -2,6 +2,7 @@
 // "Free Review" button. Clicking it opens OpenReview Chess with that game.
 (() => {
   const BTN_ID = 'openreview-btn';
+  const prefetched = new Set();
 
   // Work out the game ID from the page address (chess.com uses a few different URL styles)
   function currentGame() {
@@ -43,14 +44,23 @@
     let btn = document.getElementById(BTN_ID);
     if (!g) { if (btn) btn.remove(); return; }
     const anchor = findReviewButton();
+    // chess.com only shows its "Game Review" button once a game is over, so this is the moment
+    // to start analysing in the background. Nothing runs while a game is still being played.
+    if (anchor && !prefetched.has(g.id)) {
+      prefetched.add(g.id);
+      try { chrome.runtime.sendMessage({ type: 'prefetch', id: g.id, gameType: g.type }); } catch { /* extension reloaded */ }
+    }
     if (anchor) {
       if (btn && btn.classList.contains('openreview-float')) { btn.remove(); btn = null; }
       if (!btn || btn.previousElementSibling !== anchor) {
         if (btn) btn.remove();
         anchor.insertAdjacentElement('afterend', makeButton(false));
       }
-    } else if (!btn) {
+    } else if (!btn && /\/analysis\//.test(location.pathname)) {
+      // only on finished-game pages: never during a game that is being played
       document.body.appendChild(makeButton(true));
+    } else if (btn && btn.classList.contains('openreview-float') && !/\/analysis\//.test(location.pathname)) {
+      btn.remove();
     }
   }
 

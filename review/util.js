@@ -2,7 +2,7 @@
 
 const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 
-export const DEFAULTS = { theme: 'green', coords: true, sound: true, soundSet: 'free', soundMap: null, pieces: 'maestro', depthMode: 'quick', username: '', arrows: true, ratingStyle: 'realistic' };
+export const DEFAULTS = { theme: 'green', coords: true, sound: true, soundSet: 'free', soundMap: null, pieces: 'maestro', depthMode: 'quick', username: '', arrows: true, ratingStyle: 'realistic', cpu: 'balanced', autoAnalyse: true };
 export const DEPTH = { quick: 16, deep: 18 };
 
 export async function loadSettings() {
